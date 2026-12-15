@@ -78,6 +78,24 @@ select v.country_code,
 commit;
 
 \echo ''
+\echo '== control: a box with nothing in it must come back empty =='
+-- Without this the check above is worth nothing. Every row of it said "1", and
+-- a query that cannot say "0" would have said "1" just the same - that is how
+-- the cross join spelling of it passed in the first place. So: the same call,
+-- as the same role, over empty South Atlantic ocean. It must print 0 and it
+-- must still print a ROW, which is what proves the LEFT join kept a city whose
+-- pin was hidden rather than dropping it.
+begin;
+set local role anon;
+select 'empty ocean (0, -25)' as box,
+       count(s.id) filter (where s.id::text like '7e57da7a%') as sample_pins_visible,
+       count(s.id) as rows_returned
+  from (values (0.0, -25.0)) as v(lat, lng)
+  left join lateral public.public_sample_reports(
+         v.lat - 0.05, v.lng - 0.05, v.lat + 0.05, v.lng + 0.05, 7) s on true;
+commit;
+
+\echo ''
 \echo '== verdict =='
 begin;
 set local role anon;
